@@ -52,7 +52,7 @@
 
 本项目整体是 GPL-3.0-only。**分发 APK 就等于分发目标代码，必须同时提供对应源码。**
 
-- 源码就是本仓库。发布时给每个版本打 tag（如 `v0.7.33-dm25`），Release 说明里写明「对应源码：tag `v0.7.33-dm25`」，或直接把 `source.zip` 传成附件。
+- 源码就是本仓库。发布时给每个版本打 tag（如 `v0.8.3-dm26`），Release 说明里写明「对应源码：tag `v0.8.3-dm26`」，或直接把 `source.zip` 传成附件。
 - 保留 `LICENSE`、`THIRD_PARTY_NOTICES.md`、`app/src/main/assets/licenses/` 下的全部许可文本，不要删。
 - 修改过的文件要在提交记录里说明改了哪里（见第 2 节表格），这是 GPL §5 对「标记修改」的要求。
 - 不得对 GPL 代码附加额外限制（不能加「禁止商用」「禁止再分发」之类的条款）。
@@ -66,21 +66,21 @@ export JAVA_HOME="D:\\android-build\\jdk"
 export ANDROID_HOME="D:\\android-build\\sdk"
 printf 'sdk.dir=D:/android-build/sdk\n' > local.properties      # 不要提交这个文件
 ./gradlew :app:assembleDebug \
-  -PappDanmakuBuild=23 \
+  -PappDanmakuBuild=26 \
   -PupdateRepository=<你的账号>/<仓库名>
 
 # 2) 核对（四项版本信息 + 签名 + 弹幕类真的进了 dex）
-apksigner verify --print-certs app/build/outputs/apk/debug/HGMini-v0.7.33-dm25-debug.apk
-aapt2 dump badging app/build/outputs/apk/debug/HGMini-v0.7.33-dm25-debug.apk | head -3
-apkanalyzer dex packages app/build/outputs/apk/debug/HGMini-v0.7.33-dm25-debug.apk | grep danmaku
+apksigner verify --print-certs app/build/outputs/apk/debug/HGMini-v0.8.3-dm26-debug.apk
+aapt2 dump badging app/build/outputs/apk/debug/HGMini-v0.8.3-dm26-debug.apk | head -3
+apkanalyzer dex packages app/build/outputs/apk/debug/HGMini-v0.8.3-dm26-debug.apk | grep danmaku
 
 # 3) 出哈希
-sha256sum app/build/outputs/apk/debug/HGMini-v0.7.33-dm25-debug.apk
+sha256sum app/build/outputs/apk/debug/HGMini-v0.8.3-dm26-debug.apk
 ```
 
 发布检查单：
 
-- [ ] tag 与 `versionName` 一致（`v0.7.33-dm25` ↔ `0.7.33-dm25`），`versionCode` 严格递增（73324）
+- [ ] tag 与 `versionName` 一致（`v0.8.3-dm26` ↔ `0.8.3-dm26`），`versionCode` 严格递增（80326）
 - [ ] Release 说明写明：对应源码 tag、APK 的 SHA-256、包名、minSdk、签名指纹、本次改动
 - [ ] 若指定了 `updateRepository`，把 `update.json` 一起传到 Release（`latest/download/update.json` 路径要能取到），否则应用内更新会失败
 - [ ] 若没指定 `updateRepository`，Release 说明里写「本包未绑定更新源，请手动下载新版」

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Apk = 'app/build/outputs/apk/debug/app-debug.apk',
     [string]$OutputDirectory = '../dist',
     [string]$Repository = 'OOIUa/hongguo-android'
@@ -51,7 +51,7 @@ try {
         sha256 = (Get-FileHash -LiteralPath (Join-Path $output $apkName) -Algorithm SHA256).Hash.ToLowerInvariant()
         sizeBytes = (Get-Item -LiteralPath (Join-Path $output $apkName)).Length
         minSdk = $minimum
-        notes = '新增详情页演员表：展示演员头像、姓名与饰演角色，点按演员可查看简介。优化长按 2× 加速播放：画面顶部显示提示，松手自动恢复原速。修复账号片单里剧集名称与海报缺失、显示占位条目的问题；观看进度与时间仍取最新记录。'
+        notes = "### 新增`n`n- 新增 Android TV 电视版界面并合入通用安装包，支持遥控器方向键浏览首页、发现、榜单、搜索、片单、详情与全屏播放（含第 1 集自动试看、选集、0.5×–3× 倍速与弹幕设置）。`n- 新增电视环境自动识别与界面模式切换，在电视、机顶盒与投影仪上自动进入电视大屏界面，也可在「外观设置 → 界面模式」或电视版「我的」中手动切换手机/电视模式。`n- 新增电视端应用内更新弹窗，支持遥控器切换直连与加速线路、下载校验并安装更新。`n`n### 优化`n`n- 优化单包兼容配置，声明触屏与 Leanback 为可选特性并提供电视桌面横幅，同一安装包同时支持 Android 8.0+ 手机、平板与电视设备。"
         publishedAt = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
     }
     $utf8 = New-Object System.Text.UTF8Encoding($false)

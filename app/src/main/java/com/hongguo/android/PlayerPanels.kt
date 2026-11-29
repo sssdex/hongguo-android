@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,7 +62,8 @@ internal val PlayerPanelColor = Color(0xFF211E1B)
  */
 @Composable
 internal fun PlayerSidePanel(visible: Boolean, onDismiss: () -> Unit, tag: String, fromStart: Boolean = false,
-                             dim: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+                             dim: Boolean = true, containerColor: Color = PlayerPanelColor.copy(alpha = .97f),
+                             contentColor: Color = Color.White, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(enabled = visible, onBack = onDismiss)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val panelWidth = maxOf(maxWidth * .5f, 340.dp).coerceAtMost(maxWidth)
@@ -76,13 +79,13 @@ internal fun PlayerSidePanel(visible: Boolean, onDismiss: () -> Unit, tag: Strin
             Column(Modifier.width(panelWidth).fillMaxHeight().testTag(tag)
                 .clip(if (fromStart) RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp)
                     else RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
-                .background(PlayerPanelColor.copy(alpha = .97f))
+                .background(containerColor)
                 // Taps on the panel's own blank space must not reach the dimmed picture behind it.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets.navigationBars)
                     .only((if (fromStart) WindowInsetsSides.Start else WindowInsetsSides.End) + WindowInsetsSides.Vertical))
                 .padding(start = if (fromStart) 20.dp else 22.dp, end = if (fromStart) 22.dp else 20.dp, top = 22.dp, bottom = 16.dp)) {
-                CompositionLocalProvider(LocalContentColor provides Color.White) { content() }
+                CompositionLocalProvider(LocalContentColor provides contentColor) { content() }
             }
         }
     }
@@ -98,7 +101,9 @@ internal fun PlaybackSpeedPicker(current: Float, anchor: Rect, origin: Offset, o
     Box(Modifier.fillMaxSize().testTag("player_speed_scrim").pointerInput(onDismiss) { detectTapGestures { onDismiss() } })
     Column(Modifier
         .layout { measurable, constraints ->
-            val list = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val maxHeight = (anchor.top - origin.y - 12.dp.toPx()).roundToInt()
+                .coerceIn(120, constraints.maxHeight.coerceAtLeast(120))
+            val list = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0, maxHeight = maxHeight))
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val x = (anchor.center.x - origin.x - list.width / 2f).roundToInt()
                     .coerceIn(0, (constraints.maxWidth - list.width).coerceAtLeast(0))
@@ -109,6 +114,7 @@ internal fun PlaybackSpeedPicker(current: Float, anchor: Rect, origin: Offset, o
         .width(IntrinsicSize.Max)
         .clip(RoundedCornerShape(12.dp))
         .background(PlayerPanelColor.copy(alpha = .94f))
+        .verticalScroll(rememberScrollState())
         .padding(vertical = 6.dp)
         .testTag("player_speed_list")) {
         PlaybackSpeeds.asReversed().forEach { speed ->

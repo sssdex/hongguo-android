@@ -1,3 +1,66 @@
+# 0.8.3-dm26 / versionCode 80326（2026-11-29，同步上游 0.8.3 并恢复 App 级取源）
+
+dm25 交付后用户报「播放服务连续返回空响应，请稍后重试或选择其他集」，与 11-23 的旧故障同文案。根因不是本分支代码：2026-11-23 起取源接口开始按「设备可信度」过滤，dm25 依赖的 `video_tab` v5 无正文 GET 只签名、不补设备画像，同样回 HTTP 200 + 0 字节；上游 0.8.0（PR #19）已恢复 App 级取源并补官网访客兜底，本版把 dm 分支整体合并到 v0.8.3。
+
+- 合并范围：上游 `v0.7.33..v0.8.3`（TV 端合入通用包、横屏分栏、剧评、演员榜、App 级取源恢复、官网访客回退、落地域被拒可重试等，117 个文件）。冲突只在 `ProgressiveMedia.java`、`DanmakuView.kt`、`DanmakuOverlay.kt`、`MyScreen.kt`、`app/build.gradle.kts` 与三份文档。
+- 保留的本分支差异：四档内置弹幕字体（`DanmakuPrefs.typeface*`、`DanmakuView.resolveTypeface`、设置面板「字体」行、`danmaku_typeface_v2` 迁移）、`applicationId=com.hongguo.android.dm`、应用名/图标/更新源注入、`UpdateManifestCodec` 用 `BuildConfig.APPLICATION_ID`。上游新增的「弹幕密度」档与本分支字体档并存（`applyPrefs(opacity, font, typeface, speed, effect, density)`）。
+- `REDIRECT_DOMAINS` 取并集：上游 4 个（含 bdcgslb.com）+ 本分支预置的字节系边缘域名；被拒时的换镜像重试逻辑以上游为准。
+- 构建：`gradle :app:assembleDebug -PappDanmakuBuild=26 -PupdateRepository=sssdex/tanmu-juchang` → BUILD SUCCESSFUL（7m12s）。APK `HGMini-v0.8.3-dm26-debug.apk`，42,876,776 字节，SHA-256 `49cc65e2…1cdd3`。
+- 静态核对：package `com.hongguo.android.dm`、versionName `0.8.3-dm26`、versionCode `80326`、minSdk 26、targetSdk 36；签名仍为本机 debug keystore。
+- 543 项 JVM 测试通过，0 失败、0 错误、0 跳过（上游 541 + 本分支字体用例）。
+- 模拟器 AVD `hg36`（Android 16，x86_64，1080×2400，无头）：从 dm25（73325）`adb install -r` 覆盖升级，`firstInstallTime` 保持 2026-11-21，收藏/历史/续播与 `danmaku_typeface=1` 均保留。
+- 业务验收（真实上游接口、未登录）：《灵葫仙缘：凡夫问道》第 1 集起播，00:10 已有弹幕；播放越过 01:48 继续正常，并自动连播第 2、3、6 集（每集取源成功，说明 App 级路径恢复）。弹幕面板出现「字体」行（黑体/宋体/楷体/鸿蒙）与上游「弹幕密度」行；切至「楷体」后屏上弹幕即时变楷书笔形，`shared_prefs` 写入 `danmaku_typeface=2`、`danmaku_typeface_v2=true`。
+- logcat 仅见一次 `MediaHost: rejected host=bbghgjhvbhub.jspcdn.cn redirect=true`（端口 20443，形状不合规，按设计终态拒绝；该集随后从镜像正常起播），无崩溃、无 `EMPTY_RESPONSE`。
+- 未验证：真机、横屏/画中画、账号登录与 TV 模式；官网访客兜底未单独构造空响应场景（单测覆盖）。
+
+# 0.8.3 / versionCode 49（2026-11-28）
+
+- 应用与设备测试 APK 构建成功。541 项 JVM 测试全部通过（含新增 `TvModeTest` 6 项）。Android Lint 报告 0 个错误（TV 源码及 Manifest 新增改动 0 项警告）。
+- 发布 APK 为 27,145,410 字节，SHA-256 为 `0a912c1503854d82e8fa39c884cc6b2810de86424083a6bb9580b263e1e06c7b`。`aapt` 核对包名 `com.hongguo.android`、版本名 0.8.3、versionCode 49、minSdk 26，确认同时包含 `MainActivity`（`LAUNCHER`）与 `TvActivity`（`LEANBACK_LAUNCHER` + `tv_banner`），且 `touchscreen` 与 `leanback` 均声明为可选特性。`apksigner` 核验的证书指纹与 `release-signing.sha256` 一致。
+- 合并前已在本地 Android TV 1080p（API 34 arm64）模拟器实测单包安装、`MainActivity` 自动跳转 `TvActivity`、首页第 1 集试看起播、遥控器焦点切换及 TV 在线更新弹窗。
+
+# 0.8.2 / versionCode 48（2026-11-27）
+
+- 应用与设备测试 APK 构建成功。535 项 JVM 测试全部通过。Android Lint 报告 0 个错误、36 个警告和 1 项提示。
+- 发布 APK 为 26,888,837 字节，SHA-256 为 `05925a41e4a604094b92aecb1f6145376fb548d728bb8f9c7cf99af804cf451b`。`aapt` 核对包名 `com.hongguo.android`、版本名 0.8.2、versionCode 48、minSdk 26。`apksigner` 核验的证书指纹与 `release-signing.sha256` 一致。
+- 在 Android API 37 arm64 模拟器上用正式 0.8.1（47）覆盖升级到 0.8.2（48）。两版均可冷启动，首次安装时间一致。升级前后包含 1 部收藏、8 条历史及续播位置的片单文件逐字节一致。
+- 41 项定向设备测试全部通过，覆盖横竖屏玻璃导航与剧评、横屏锁定与旋转、切集缓冲、画中画设置、账号草稿旋转、收藏历史、渐进播放和更新包校验。渐进播放使用受控片源，账号测试使用测试数据。
+
+# 0.8.1 / versionCode 47（2026-11-26）
+
+本版包含官方弹幕增强（PR #16）、「我的账号」影院氛围通栏重构与登录精简、统一追剧与观看历史体验（含完播续看状态与账号隔离）、全站 7:10 完整海报，以及默认「沉浸暗场」主题与「跟随系统」明暗外观。TV 模块不在本次发布范围内。
+
+- `:app:assembleDebug`、`:app:testDebugUnitTest`、`:app:lintDebug` 全部通过：501 项 JVM 测试 0 失败，Android Lint 0 个错误、42 个警告和 1 项提示。
+- 应用 APK 为 26,708,613 字节，SHA-256 为 `bbdcded4fc343b43cea2750fb2c16099030ae7aa0843feabf6960b306902f287`。`aapt` 核对包名 `com.hongguo.android`、versionCode 47、versionName 0.8.1、minSdk 26；`apksigner` 证书 SHA-256 与 `release-signing.sha256` 一致。
+- Android API 37 arm64 模拟器安装 0.8.1 实测：`AccountUiFlowTest`、`ThemeOnboardingFlowTest`、`ThemeSettingsFlowTest`、`NavigationFlowTest`、`MyPageFlowTest`（10/10）及独立进程 `AccountWebsiteSessionDeviceTest`（1/1）全部通过；实机截图确认首次启动默认选中「沉浸暗场」并自适应系统浅色、账号登录页仅保留 Logo 与「登录红果账号」及手机验证码 / 扫码双登录方式。
+- 未连接实体手机；本轮未做个人账号真实登录与云端同步验收。
+
+# 0.8.0 / versionCode 46（2026-11-24）
+
+本版包含 PR #19 的 App 级片源恢复，以及「我的 / 软件设置 / 账号设置 / 存储设置 / 关于软件」、底部抽屉在线更新弹窗、详情页完整竖版海报、追剧页海报墙重构和 2.5× / 3× 倍速。TV 模块不在本次发布范围内。
+
+- `:app:assembleDebug`、`:app:testDebugUnitTest`、`:app:lintDebug` 全部通过：470 项 JVM 测试 0 失败，Android Lint 0 个错误、47 个警告和 1 项提示。
+- 应用 APK 为 26,643,077 字节，SHA-256 为 `d4c4c29fb34cf2ac1d63588f8776585a053f2f3e431f8bce4a0d50c5e054058e`。`aapt` 核对包名 `com.hongguo.android`、versionCode 46、versionName 0.8.0、minSdk 26；`apksigner` 证书 SHA-256 与 `release-signing.sha256` 一致。
+- Android API 37 arm64 模拟器从同签名旧版覆盖安装 0.8.0 成功，本机偏好、收藏与历史沿用。`LivePlaybackV5Test` 前两集真实生产流首帧、跳转与暂停续播通过；收尾时 `ProgressiveMedia.deleteTree` 与后台分片下载并发删除临时文件触发一次 `NoSuchFileException`，不影响播放，待后续修复。
+- `MyPageFlowTest`、`ThemeSettingsFlowTest`、`AccountWebsiteSessionDeviceTest`、`LibraryFlowTest` 在模拟器通过。`UpdateSourceUiTest` 中加速线路 2 一次公网超时，其余线路通过。
+- 未连接实体手机；本轮未做个人账号登录与云同步验收。
+
+# 0.7.34 / versionCode 45（2026-11-23）
+
+Android 同步 iOS 0.1.32 的官网访客播放回退。463 项 JVM 测试全部通过，Android Lint 报告 0 个错误、32 个警告和 1 项提示。应用与仪器测试 APK 均构建成功。应用 APK 为 27,690,683 字节，SHA-256 为 `36dde8aa4d233e481856b54dd50b3d835024ac428669cb5d3ac918af5e3f78de`，签名证书与既有发布指纹一致。
+
+在 Android API 37 arm64 模拟器上，从应用准备分集的入口进入 ExoPlayer。测试在本地模拟原生接口的空响应和临时断线。官网分集页面、访客播放信息和视频 CDN 均使用真实网络。下面三集均收到首帧，连续播放超过 11 秒，并在跳至片尾后渲染了新画面。
+
+| 剧集 | 分辨率 | 跳转后帧时间 / 总时长 |
+| --- | --- | --- |
+| 《铁血信使》第 1 集 | 360 × 640 | 122.366 / 125.140 秒 |
+| 《铁血信使》第 2 集 | 360 × 640 | 110.866 / 113.667 秒 |
+| 《灾荒之年，我能往返两界》第 1 集 | 640 × 360 | 184.560 / 187.329 秒 |
+
+《分家住破屋，我赶山带妻女吃肉》第 31 集返回官网访客不可用。最终安装包的这四项设备测试均通过。
+
+GitHub Latest 已发布 `v0.7.34`。通过 GitHub 直连、gh-proxy.com 和 ghfast.top 匿名下载应用内更新清单和完整 APK，三条线路均与发布文件逐字节一致。gh-proxy.com 首次检查仍返回 0.7.33 的清单，缓存刷新后复验通过。GitHub 上的对应源码 ZIP 和 SHA-256 校验文件也已核对。
+
 # 0.7.33-dm25 / versionCode 73325（2026-11-23，字体重做 + 取源跳转白名单）
 
 dm24 交付后用户反馈「字体实际并没有改变」。定位到两个叠加原因，本版重做字体档，并顺手修掉播放中途失败的域名白名单问题。

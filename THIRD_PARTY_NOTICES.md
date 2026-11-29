@@ -204,3 +204,7 @@ Playback v5 model endpoint (2026-11-16)
 弹幕的默认档「黑体」即思源黑体。B站官方客户端在 Android 上用系统黑体渲染弹幕，本应用内置思源黑体是为了在各机型上得到一致的现代黑体观感，**没有使用 B站 的任何字体文件或美术素材**。
 
 > 为什么不再提供「系统」档、也不再直接写系统字体族名（serif / monospace）：实测 Android 会把中文回退到同一个系统黑体，用户体感就是「换字体没变化」，所以四档全部内置字体文件。
+
+## 官网访客播放器
+
+官网访客分集校验和片源解析移植自 OOIUa/hongguo-ios 的 `PublicEpisodeSource.swift`（GPL-3.0-only），其公开片源流程参考 jackotom/hongguo-drama v8.0 的 `src/native/hongguo.js`（GPL-3.0）。Android 实现沿用分集开放范围和媒体域名检查，通过独立的匿名 HTTP 客户端读取网页数据。[iOS 源码](https://github.com/OOIUa/hongguo-ios/blob/665868b5275b7d7c02767a32f30a5670a5e71efa/Sources/Networking/PublicEpisodeSource.swift) · [桌面端源码](https://github.com/jackotom/hongguo-drama/blob/8d14d07b3aaf99ecbe6b3ecb8ba2d0308261845d/src/native/hongguo.js)

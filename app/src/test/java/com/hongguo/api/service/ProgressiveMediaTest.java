@@ -3,6 +3,7 @@ package com.hongguo.api.service;
 import com.hongguo.api.core.Mp4;
 import com.hongguo.api.core.Mp4Progressive;
 import com.hongguo.api.util.Crypto;
+import com.hongguo.api.util.Config;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -14,6 +15,7 @@ import java.io.InterruptedIOException;
 import java.lang.reflect.Method;
 import java.net.HttpURLConnection;
 import java.net.URI;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +64,44 @@ public class ProgressiveMediaTest {
         assertEquals("repeated seek reuses the committed block", initialRequests + 1, origin.requests.get());
         reader.close();
         assertNoPlayableOrPartFiles();
+    }
+
+    @Test public void checksGuestDurationBeforeOpeningAndBeforeReusingGuestCache() throws Exception {
+        byte[] media = clear(fixture(false));
+        put32(media, typeAt(media, "mvhd") + 20, 30 * 90000);
+        Stream.VideoTrack track = new Stream.VideoTrack();
+        track.url = "https://main.qznovelvod.com/fixture";
+        track.publicDurationSeconds = 31.0;
+        session = ProgressiveMedia.openTrack(track, root, null, new Origin(media));
+        session.close();
+        track.publicDurationSeconds = 32.0;
+        IOException mismatch = assertThrows(IOException.class,
+                () -> ProgressiveMedia.openTrack(track, root, null, new Origin(media)));
+        assertFalse(mismatch instanceof ProgressiveMedia.UnsupportedException);
+
+        Config.initialize("{}", root.toString(), "1000000000000000");
+        Path directory = Files.createDirectories(root.resolve("stream-cache"));
+        Path guest = Files.write(directory.resolve("123_best.guest.play.mp4"), media);
+        assertNull(Stream.cachedPath("123", "best"));
+        assertEquals(guest.toString(), Stream.cachedPath("123", "best", 30.0));
+        assertNull(Stream.cachedPath("123", "best", 32.0));
+        Stream.checkPublicDuration(0.0, 11.01);
+        assertThrows(IOException.class, () -> Stream.checkPublicDuration(0.0, 11));
+    }
+
+    @Test public void readsMovieDurationFromBothHeaderVersionsAndRejectsUnknownDuration() {
+        for (int version : new int[]{0, 1}) {
+            int length = version == 0 ? 36 : 48;
+            ByteBuffer moov = ByteBuffer.allocate(length);
+            moov.putInt(length).putInt(0x6d6f6f76).putInt(length - 8).putInt(0x6d766864);
+            moov.put(16, (byte)version);
+            moov.position(version == 0 ? 28 : 36);
+            moov.putInt(1000);
+            if (version == 0) moov.putInt(40500); else moov.putLong(40500);
+            assertEquals(40.5, Mp4.analyzeEncryptedTracks(moov.array()).movieDurationSeconds, 0);
+            if (version == 0) moov.putInt(32, -1); else moov.putLong(40, -1);
+            assertTrue(Double.isNaN(Mp4.analyzeEncryptedTracks(moov.array()).movieDurationSeconds));
+        }
     }
 
     @Test public void decryptsOnlyWholeSamplesAndSlicesArbitrarySeeksWithUnchangedOffsets() throws Exception {
@@ -221,7 +261,7 @@ public class ProgressiveMediaTest {
         assertEquals(original, session.downloadedBytes());
     }
 
-    @Test public void missingDigestDenialsAndUntrustedRedirectsNeverContactTheMirror() throws Exception {
+    @Test public void denialsAndDeferredMaintenanceNeverContactTheMirror() throws Exception {
         byte[] media = clear(expandMdat(fixture(false), 2 * 1024 * 1024));
         Origin primary = new Origin(media), backup = new Origin(media);
         primary.contentDigest = backup.contentDigest = reprDigest(media);
@@ -233,15 +273,50 @@ public class ProgressiveMediaTest {
         primary.status = 206;
         primary.reprDigest = reprDigest(media);
         session = openMirrors(primary, backup);
-        for (int status : new int[] {401, 403, 429, 302, 503}) {
+        for (int status : new int[] {401, 403, 429, 503}) {
             primary.status = status;
-            primary.location = "https://unexpected.invalid/file.mp4";
             if (status == 503) primary.retryAfter = "30";
             int before = primary.requests.get();
             try { session.read(1024 * 1024, new byte[16], 0, 16); fail(); } catch (IOException expected) { }
             assertEquals(before + 1, primary.requests.get());
             assertEquals(0, backup.requests.get());
         }
+    }
+
+    /**
+     * 落地域不在白名单、但地址形状正常（https + 443）时，属于 CDN 按省份/边缘调度的常见情况：
+     * 应该换备用源继续读，而不是整集终态失败；同时绝不对不受信主机发请求。
+     * 见 v0.7.34 的 trustedMediaUri 白名单（真机 1080P 主路曾因此直接弹失败）。
+     */
+    @Test public void untrustedButWellFormedRedirectFallsBackToTheMirrorWithoutContactingIt() throws Exception {
+        byte[] media = clear(expandMdat(fixture(false), 2 * 1024 * 1024));
+        Origin primary = new Origin(media), backup = new Origin(media);
+        primary.contentDigest = backup.contentDigest = reprDigest(media);
+        primary.reprDigest = backup.reprDigest = reprDigest(media);
+        session = openMirrors(primary, backup);
+        session.read(1024 * 1024, new byte[16], 0, 16);
+        int before = primary.requests.get();
+        primary.status = 302;
+        primary.location = "https://unexpected.invalid/file.mp4";
+        session.read(1024 * 1024 + 256 * 1024, new byte[16], 0, 16);
+        assertEquals(before + 1, primary.requests.get());
+        assertTrue("mirror serves the block after the landing host is rejected", backup.requests.get() >= 1);
+    }
+
+    /** 形状不正常的跳转（明文降级）仍然是终态失败，且不触碰备用镜像。 */
+    @Test public void malformedRedirectStaysTerminalAndNeverContactsTheMirror() throws Exception {
+        byte[] media = clear(expandMdat(fixture(false), 2 * 1024 * 1024));
+        Origin primary = new Origin(media), backup = new Origin(media);
+        primary.contentDigest = backup.contentDigest = reprDigest(media);
+        session = openMirrors(primary, backup);
+        session.read(1024 * 1024, new byte[16], 0, 16);
+        int before = primary.requests.get();
+        primary.status = 302;
+        primary.location = "http://unexpected.invalid/file.mp4";
+        try { session.read(1024 * 1024 + 256 * 1024, new byte[16], 0, 16); fail(); }
+        catch (IOException expected) { }
+        assertEquals(before + 1, primary.requests.get());
+        assertEquals(0, backup.requests.get());
     }
 
     @Test public void cancellingAStalledPrimaryReadDoesNotActivateTheMirror() throws Exception {
